@@ -6,23 +6,26 @@ export const easeOutQuart: Transition["ease"] = [0.25, 1, 0.5, 1];
 /** Spring preset for the custom cursor and other pointer-follow elements. */
 export const cursorSpring = { damping: 28, stiffness: 320, mass: 0.4 } as const;
 
-/** Spring preset for the scrapbook paper-drop reveal: quick, with a soft bounce on landing. */
+/** Gentle, near-critically-damped spring: settles smoothly with only a hint of overshoot. */
 export const paperSpring: Transition = {
   type: "spring",
-  stiffness: 240,
-  damping: 20,
-  mass: 0.85,
+  stiffness: 140,
+  damping: 22,
+  mass: 0.9,
 };
+
+/** Soft tween used for most scroll reveals. Tweens stay smooth even when the main thread is busy. */
+export const smoothReveal: Transition = { duration: 0.85, ease: easeOutExpo };
 
 
 export const fadeUp: Variants = {
-  hidden: { opacity: 0, y: 30, rotate: -2.5, scale: 0.96 },
+  hidden: { opacity: 0, y: 28, rotate: -1.2, scale: 0.98 },
   show: {
     opacity: 1,
     y: 0,
     rotate: 0,
     scale: 1,
-    transition: paperSpring,
+    transition: smoothReveal,
   },
 };
 
@@ -39,13 +42,12 @@ export const staggerContainer = (stagger = 0.08, delayChildren = 0): Variants =>
 
 
 export const tokenReveal: Variants = {
-  hidden: { opacity: 0, y: "0.6em", rotate: -1.5, filter: "blur(6px)" },
+  hidden: { opacity: 0, y: "0.5em", rotate: -1 },
   show: {
     opacity: 1,
     y: 0,
     rotate: 0,
-    filter: "blur(0px)",
-    transition: paperSpring,
+    transition: { duration: 0.9, ease: easeOutExpo },
   },
 };
 
@@ -53,7 +55,7 @@ export const tokenReveal: Variants = {
 export const scrapbookWord = (index = 0): Variants => {
   const dir = index % 2 === 0 ? -1 : 1;
   return {
-    hidden: { opacity: 0, y: 26, rotate: dir * 11, scale: 0.82 },
+    hidden: { opacity: 0, y: 24, rotate: dir * 8, scale: 0.88 },
     show: {
       opacity: 1,
       y: 0,
@@ -61,10 +63,10 @@ export const scrapbookWord = (index = 0): Variants => {
       scale: 1,
       transition: {
         type: "spring",
-        stiffness: 220,
-        damping: 15,
+        stiffness: 160,
+        damping: 18,
         mass: 0.8,
-        delay: index * 0.09,
+        delay: index * 0.1,
       },
     },
   };
@@ -81,4 +83,4 @@ export const scaleIn: Variants = {
 };
 
 /** Default viewport config so scroll-reveals trigger once, slightly early. */
-export const viewportOnce = { once: true, margin: "-80px" } as const;
+export const viewportOnce = { once: true, amount: 0, margin: "0px 0px -40px 0px" } as const;

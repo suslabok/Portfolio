@@ -1,93 +1,270 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import {
-  motion,
-  useMotionValue,
-  useMotionValueEvent,
-  useScroll,
-  useSpring,
-  useTransform,
-  AnimatePresence,
-} from "framer-motion";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { CSSProperties, RefObject } from "react";
+import { motion, useMotionValue, useMotionValueEvent, useScroll, useTransform } from "framer-motion";
 import Image from "next/image";
 import { ChevronDown } from "lucide-react";
-import { Container, MarkerHighlight } from "@/components/UI";
-import { personal, roles } from "@/lib/data";
-import { staggerContainer, tokenReveal, scrapbookWord, easeOutExpo } from "@/lib/motion";
-import { useParallax, useReducedMotion, useFinePointer } from "@/lib/hooks";
+import { Button, Container } from "@/components/UI";
+import { ChiyaCup, DraggableSticker } from "@/components/Stickers";
+import { personal } from "@/lib/data";
+import { easeOutExpo } from "@/lib/motion";
+import { useReducedMotion } from "@/lib/hooks";
+import { cn } from "@/lib/utils";
 
-function ScrollIndicator() {
-  const reducedMotion = useReducedMotion();
-  const { scrollY } = useScroll();
-  const opacity = useTransform(scrollY, [0, 300], [1, 0]);
+/* ─────────────────────────── Ransom-note name ─────────────────────────── */
+
+interface LetterStyle {
+  font: string;
+  color: string;
+  bg?: string;
+  /** Multiplier on the shared --ransom-base font size. */
+  scale: number;
+  rotate: number;
+  pad?: string;
+}
+
+const LETTER_STYLES: LetterStyle[] = [
+  { font: "font-ransom-round", color: "var(--color-pop-lime)", scale: 1, rotate: -6 },
+  { font: "font-ransom-block", color: "#1d1b5e", bg: "var(--color-pop-orange)", scale: 0.78, rotate: -3, pad: "px-[0.14em] py-[0.06em]" },
+  { font: "font-ransom-serif", color: "#1d1b5e", scale: 1.22, rotate: 2 },
+  { font: "font-ransom-block", color: "var(--color-pop-blue)", scale: 0.56, rotate: 0 },
+  { font: "font-ransom-block", color: "var(--color-pop-orange)", scale: 0.6, rotate: 7 },
+  { font: "font-ransom-round", color: "var(--color-pop-pink)", scale: 1.1, rotate: 3 },
+  { font: "font-ransom-serif italic", color: "#ffffff", bg: "#1d1b5e", scale: 0.82, rotate: -4, pad: "px-[0.16em]" },
+  { font: "font-ransom-round", color: "#1d1b5e", bg: "var(--color-pop-lime)", scale: 0.74, rotate: 5, pad: "px-[0.14em] py-[0.04em]" },
+];
+
+const NAME = "SUSHMA";
+const LETTER_STYLE_ORDER = NAME.split("").map((_, i) => i % LETTER_STYLES.length);
+
+function RansomLetter({ char, styleIndex, order }: { char: string; styleIndex: number; order: number }) {
+  const st = LETTER_STYLES[styleIndex];
+
+  return (
+    <motion.span
+      initial={{ opacity: 0, y: 50, scale: 0.5, rotate: st.rotate * 4 }}
+      animate={{ opacity: 1, y: 0, scale: 1, rotate: st.rotate }}
+      transition={{ type: "spring", stiffness: 200, damping: 15, delay: 0.35 + order * 0.09 }}
+      whileHover={{ y: -8, rotate: st.rotate * -0.6 }}
+      aria-hidden="true"
+      className={cn("inline-block rounded-md leading-[0.85]", st.font, st.pad)}
+      style={{
+        color: st.color,
+        background: st.bg,
+        fontSize: `calc(var(--ransom-base) * ${st.scale})`,
+      }}
+    >
+      {char}
+    </motion.span>
+  );
+}
+
+/* ─────────────────────────── Canvas chrome ─────────────────────────── */
+
+const HANDLES: CSSProperties[] = [
+  { left: 0, top: 0 },
+  { left: "50%", top: 0 },
+  { left: "100%", top: 0 },
+  { left: 0, top: "50%" },
+  { left: "100%", top: "50%" },
+  { left: 0, top: "100%" },
+  { left: "50%", top: "100%" },
+  { left: "100%", top: "100%" },
+];
+
+interface RulerMark {
+  left: number;
+  width: number;
+}
+
+function CanvasRuler({ mark }: { mark: RulerMark | null }) {
+  return (
+    <div aria-hidden="true" className="canvas-ruler absolute inset-x-0 top-0 z-30 h-7 overflow-hidden">
+      {Array.from({ length: 26 }, (_, i) => (
+        <span
+          key={i}
+          className="absolute top-1 font-mono text-[9px] text-text-muted"
+          style={{ left: i * 100 + 4 }}
+        >
+          {i * 100}
+        </span>
+      ))}
+      {mark && (
+        <motion.span
+          className="absolute top-0 h-[3px] bg-[var(--color-pop-blue)]"
+          initial={false}
+          animate={{ left: mark.left, width: mark.width }}
+          transition={{ duration: 0.5, ease: easeOutExpo }}
+        />
+      )}
+    </div>
+  );
+}
+
+function LiveClock() {
+  const [time, setTime] = useState<string | null>(null);
+
+  useEffect(() => {
+    const format = () =>
+      new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    const first = window.setTimeout(() => setTime(format()), 0);
+    const id = window.setInterval(() => setTime(format()), 1000);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(id);
+    };
+  }, []);
+
+  return (
+    <span className="font-mono text-xs font-semibold tabular-nums tracking-wider text-text-primary">
+      {time ?? " "}
+    </span>
+  );
+}
+
+/** Selection box with handles, a layer label, and a live W × H readout, like a design tool. */
+function SelectionBox({
+  children,
+  canvasRef,
+  onMeasure,
+}: {
+  children: React.ReactNode;
+  canvasRef: RefObject<HTMLElement | null>;
+  onMeasure: (mark: RulerMark) => void;
+}) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    const observer = new ResizeObserver(() => {
+      const rect = box.getBoundingClientRect();
+      setSize({ w: Math.round(rect.width), h: Math.round(rect.height) });
+      const canvasRect = canvasRef.current?.getBoundingClientRect();
+      if (canvasRect) onMeasure({ left: rect.left - canvasRect.left, width: rect.width });
+    });
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [canvasRef, onMeasure]);
 
   return (
     <motion.div
-      style={{ opacity }}
-      className="absolute bottom-8 left-1/2 flex -translate-x-1/2 flex-col items-center gap-2"
+      ref={boxRef}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.6, delay: 0.15 }}
+      className="relative border-[1.5px] border-[var(--color-pop-blue)] px-4 py-6 sm:px-10 sm:py-10"
+    >
+      <span className="absolute -top-6 left-0 font-mono text-[11px] font-medium text-[var(--color-pop-blue)]">
+        my name is
+      </span>
+
+      {HANDLES.map((pos, i) => (
+        <motion.span
+          key={i}
+          aria-hidden="true"
+          className="selection-handle"
+          style={pos}
+          initial={{ scale: 0 }}
+          animate={{ scale: 1 }}
+          transition={{ type: "spring", stiffness: 400, damping: 20, delay: 0.3 + i * 0.03 }}
+        />
+      ))}
+
+      {children}
+
+      {size && (
+        <span className="absolute -bottom-9 left-1/2 -translate-x-1/2 rounded-md bg-[var(--color-pop-blue)] px-2 py-1 font-mono text-[11px] font-semibold tabular-nums text-white">
+          {size.w} × {size.h}
+        </span>
+      )}
+    </motion.div>
+  );
+}
+
+function SpeechBubble() {
+  return (
+    <motion.div
+      initial={{ opacity: 0, scale: 0.6, y: 10 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      transition={{ type: "spring", stiffness: 220, damping: 16, delay: 1.1 }}
+      className="relative origin-bottom-left"
     >
       <motion.div
-        animate={reducedMotion ? undefined : { y: [0, 8, 0] }}
-        transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}
+        animate={{ y: [0, -4, 0] }}
+        transition={{ duration: 3.5, repeat: Infinity, ease: "easeInOut" }}
+        className="relative rounded-2xl border-2 border-[#16153a] bg-white px-4 py-2 shadow-[3px_4px_0_#16153a]"
       >
-        <ChevronDown className="h-4 w-4 text-text-muted" aria-hidden="true" />
+        <p className="font-hand text-2xl font-bold leading-none text-[#16153a] sm:text-3xl">hello, world!</p>
+        <span
+          aria-hidden="true"
+          className="absolute -bottom-[9px] left-8 h-4 w-4 rotate-45 border-b-2 border-r-2 border-[#16153a] bg-white"
+        />
       </motion.div>
     </motion.div>
   );
 }
 
-/** Cycles through `roles` on an interval; freezes on the first role if motion is reduced. */
-function RoleRotator() {
-  const reducedMotion = useReducedMotion();
-  const [index, setIndex] = useState(0);
-
-  useEffect(() => {
-    if (reducedMotion) return;
-    const id = window.setInterval(() => {
-      setIndex((prev) => (prev + 1) % roles.length);
-    }, 2800);
-    return () => window.clearInterval(id);
-  }, [reducedMotion]);
-
+function AvailablePill() {
   return (
-    <motion.div
-      layout
-      transition={{ layout: { type: "spring", stiffness: 340, damping: 30 } }}
-      className="glass relative inline-flex h-9 items-center overflow-hidden rounded-full px-4"
-    >
-      <AnimatePresence mode="popLayout">
-        <motion.span
-          key={roles[index]}
-          initial={{ opacity: 0, y: 10, filter: "blur(4px)" }}
-          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-          exit={{ opacity: 0, y: -10, filter: "blur(4px)" }}
-          transition={{ duration: 0.45, ease: easeOutExpo }}
-          className="tag-label whitespace-nowrap"
-        >
-          {roles[index]}
-        </motion.span>
-      </AnimatePresence>
-    </motion.div>
+    <div className="flex flex-wrap items-center justify-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.22em] text-text-secondary sm:text-xs">
+      <span className="relative flex h-2.5 w-2.5">
+        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--color-pop-green)] opacity-60" />
+        <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[var(--color-pop-green)]" />
+      </span>
+      Available for
+      <span className="border-2 border-[#16153a] bg-[var(--color-pop-lime)] px-2 py-1 text-[#16153a] shadow-[3px_3px_0_#16153a]">
+        Jobs
+      </span>
+    </div>
   );
 }
 
-const CONTAINER_W = 400;
-const CONTAINER_H = 560;
-const ANCHOR_X = CONTAINER_W / 2;
-const ANCHOR_Y = 0;
-const STRAP_LENGTH = 140;
+const TAGS = [
+  { label: "Full stack", bg: "var(--color-pop-pink)", rotate: -2 },
+  { label: "React / Next.js", bg: "#1d1b5e", rotate: 1.5 },
+  { label: "FastAPI · Node", bg: "var(--color-pop-blue)", rotate: -1 },
+  { label: "AI / ML", bg: "var(--color-pop-green)", rotate: 2 },
+];
+
+function SkillTags() {
+  return (
+    <ul className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
+      {TAGS.map((tag, i) => (
+        <motion.li
+          key={tag.label}
+          initial={{ opacity: 0, y: 20, rotate: tag.rotate * 4 }}
+          animate={{ opacity: 1, y: 0, rotate: tag.rotate }}
+          transition={{ type: "spring", stiffness: 200, damping: 16, delay: 1.3 + i * 0.08 }}
+          whileHover={{ rotate: 0, y: -4 }}
+          className="pop-tag"
+          style={{ background: tag.bg }}
+        >
+          {tag.label}
+        </motion.li>
+      ))}
+    </ul>
+  );
+}
+
+/* ─────────────────────────── ID card ─────────────────────────── */
+
+const CARD_W = 300;
+const CARD_H = 480;
+const ANCHOR_X = CARD_W / 2;
+const STRAP_LENGTH = 96;
 
 function buildStrapPath(offsetX: number, offsetY: number) {
   const endX = ANCHOR_X + offsetX;
-  const endY = ANCHOR_Y + STRAP_LENGTH + offsetY;
+  const endY = STRAP_LENGTH + offsetY;
   const controlX = ANCHOR_X + offsetX * 0.55;
-  const controlY = ANCHOR_Y + STRAP_LENGTH * 0.5 + offsetY * 0.2;
-  return `M ${ANCHOR_X} ${ANCHOR_Y} Q ${controlX} ${controlY} ${endX} ${endY}`;
+  const controlY = STRAP_LENGTH * 0.5 + offsetY * 0.2;
+  return `M ${ANCHOR_X} 0 Q ${controlX} ${controlY} ${endX} ${endY}`;
 }
 
 function IdCard() {
-  // These are the ACTUAL motion values driving the card's drag position
   const x = useMotionValue(0);
   const y = useMotionValue(0);
   const strapRef = useRef<SVGPathElement>(null);
@@ -99,261 +276,189 @@ function IdCard() {
   useMotionValueEvent(y, "change", syncStrapPath);
 
   return (
-   <div
-
-      className="relative mx-auto w-[280px] h-[392px] sm:w-[320px] sm:h-[448px] md:mx-0 md:w-[360px] md:h-[504px] lg:w-[400px] lg:h-[560px]"
+    <motion.div
+      initial={{ y: -160, opacity: 0 }}
+      animate={{ y: 0, opacity: 1 }}
+      transition={{ type: "spring", stiffness: 90, damping: 12, delay: 0.5 }}
+      className="relative mx-auto h-[384px] w-[240px] sm:h-[432px] sm:w-[270px] lg:h-[480px] lg:w-[300px]"
     >
-    <div
-      className="absolute left-0 top-0 origin-top-left scale-[0.7] sm:scale-[0.8] md:scale-[0.9] lg:scale-100"
-      style={{ width: CONTAINER_W, height: CONTAINER_H }}
-    >
-
       <div
-        className="absolute h-3 w-3 -translate-x-1/2 rounded-full border-2 border-neutral-500 bg-transparent"
-        style={{ left: ANCHOR_X, top: ANCHOR_Y }}
-      />
-
-      <svg
-        className="pointer-events-none absolute left-0 top-0"
-        width={CONTAINER_W}
-        height={CONTAINER_H}
-        style={{ overflow: "visible" }}
+        className="absolute left-0 top-0 origin-top-left scale-[0.8] sm:scale-[0.9] lg:scale-100"
+        style={{ width: CARD_W, height: CARD_H }}
       >
-        <path
-          ref={strapRef}
-          id="strap-path"
-          d={buildStrapPath(0, 0)}
-          fill="none"
-          stroke="#262626"
-          strokeWidth={28}
-          strokeLinecap="round"
-        />
-        <text fontSize="9" fontWeight="700" letterSpacing="2" fill="#a3a3a3">
-          <textPath href="#strap-path" startOffset="20%">
-            ID CARD
-          </textPath>
-        </text>
-        <text fontSize="9" fontWeight="700" letterSpacing="2" fill="#a3a3a3">
-          <textPath href="#strap-path" startOffset="65%">
-            ID CARD
-          </textPath>
-        </text>
-      </svg>
-
-      {/* Draggable card dragSnapToOrigin makes it auto-return to its start position on release */}
-      <motion.div
-        drag
-        dragSnapToOrigin
-        dragElastic={0.15}
-        dragConstraints={{ left: -150, right: 150, top: -30, bottom: 150 }}
-        dragTransition={{ bounceStiffness: 300, bounceDamping: 15 }}
-        style={{
-          x,
-          y,
-          left: ANCHOR_X,
-          top: ANCHOR_Y + STRAP_LENGTH,
-        }}
-        className="absolute w-72 -translate-x-1/2 cursor-grab rounded-2xl border-[6px] border-neutral-200 bg-white p-3 shadow-2xl active:cursor-grabbing"
-      >
-        <div className="absolute left-1/2 top-3 h-2.5 w-8 -translate-x-1/2 rounded-full bg-neutral-300" />
-
-        <div className="relative mt-4 h-80 w-full overflow-hidden rounded-lg bg-neutral-800">
-          <Image
-            src="/images/profile.jpg"
-            alt="Sushma Acharya"
-            fill
-            sizes="288px"
-            draggable={false}
-            className="object-cover"
+        <svg
+          className="pointer-events-none absolute left-0 top-0"
+          width={CARD_W}
+          height={CARD_H}
+          style={{ overflow: "visible" }}
+        >
+          <path
+            ref={strapRef}
+            id="strap-path"
+            d={buildStrapPath(0, 0)}
+            fill="none"
+            stroke="#3a3fe0"
+            strokeWidth={22}
+            strokeLinecap="round"
           />
-        </div>
-      </motion.div>
+          <text fontSize="8" fontWeight="700" letterSpacing="2.5" fill="#d6f01f">
+            <textPath href="#strap-path" startOffset="12%">
+              SUSHMA · ACHARYA
+            </textPath>
+          </text>
+        </svg>
 
-    </div>
-    </div>
+        <motion.div
+          drag
+          dragSnapToOrigin
+          dragElastic={0.15}
+          dragConstraints={{ left: -140, right: 140, top: -30, bottom: 140 }}
+          dragTransition={{ bounceStiffness: 220, bounceDamping: 18 }}
+          whileDrag={{ rotate: 4 }}
+          style={{ x, y, left: ANCHOR_X, top: STRAP_LENGTH }}
+          data-cursor-label="DRAG ME"
+          className="absolute w-60 -translate-x-1/2 cursor-grab rounded-[1.6rem] border-[7px] border-[var(--color-pop-lime)] bg-white p-3 shadow-[0_24px_50px_-12px_rgba(22,21,58,0.35)] active:cursor-grabbing"
+        >
+          <div className="mx-auto mb-2 h-2 w-10 rounded-full bg-neutral-200" />
+
+          <div className="mb-2 flex items-center justify-between font-mono text-[10px] font-bold text-[#16153a]">
+            <span className="flex items-center gap-1">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#16153a]" />
+              SA.portfolio
+            </span>
+            <span>2026</span>
+          </div>
+
+          <div className="relative h-44 w-full overflow-hidden rounded-lg border-2 border-[#16153a] bg-neutral-800">
+            <Image
+              src="/images/profile.jpg"
+              alt={personal.name}
+              fill
+              priority
+              sizes="216px"
+              draggable={false}
+              className="object-cover"
+            />
+          </div>
+
+          <p className="font-hand mt-2 text-[1.9rem] font-bold leading-none text-[#16153a]">{personal.name}</p>
+          <p className="font-ransom-block mt-1 text-[13px] leading-[1.15] text-[#16153a]">
+            Full stack
+            <br />
+            developer
+          </p>
+          <p className="mt-1 font-mono text-[9px] text-text-muted">{personal.location}</p>
+          <div aria-hidden="true" className="barcode mt-2 h-7 w-full" />
+        </motion.div>
+      </div>
+    </motion.div>
   );
 }
 
-function useHeroTilt(targetRef: React.RefObject<HTMLElement | null>) {
+/* ─────────────────────────── Bits ─────────────────────────── */
+
+function ScrollIndicator() {
   const reducedMotion = useReducedMotion();
-  const isFinePointer = useFinePointer();
-  const rotateX = useMotionValue(0);
-  const rotateY = useMotionValue(0);
-  const sx = useSpring(rotateX, { damping: 22, stiffness: 140 });
-  const sy = useSpring(rotateY, { damping: 22, stiffness: 140 });
+  const { scrollY } = useScroll();
+  const opacity = useTransform(scrollY, [0, 300], [1, 0]);
 
-  function onMouseMove(e: React.MouseEvent<HTMLElement>) {
-    if (reducedMotion || !isFinePointer || !targetRef.current) return;
-    const rect = targetRef.current.getBoundingClientRect();
-    const px = (e.clientX - rect.left) / rect.width - 0.5;
-    const py = (e.clientY - rect.top) / rect.height - 0.5;
-    rotateY.set(px * 6);
-    rotateX.set(py * -5);
-  }
-  function onMouseLeave() {
-    rotateX.set(0);
-    rotateY.set(0);
-  }
-
-  return { rotateX: sx, rotateY: sy, handlers: { onMouseMove, onMouseLeave } };
+  return (
+    <motion.div
+      style={{ opacity }}
+      className="absolute bottom-6 left-1/2 flex -translate-x-1/2 flex-col items-center gap-2"
+    >
+      <motion.div
+        animate={reducedMotion ? undefined : { y: [0, 8, 0] }}
+        transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}
+      >
+        <ChevronDown className="h-4 w-4 text-text-muted" aria-hidden="true" />
+      </motion.div>
+    </motion.div>
+  );
 }
 
+/* ─────────────────────────── Hero ─────────────────────────── */
+
 export function Hero() {
-  const { x, y, handlers: parallaxHandlers } = useParallax({ strength: 14 });
-  const sectionRef = useRef<HTMLElement>(null);
-  const heroTilt = useHeroTilt(sectionRef);
-
-  const reducedMotion = useReducedMotion();
-  const isFinePointer = useFinePointer();
-  const blobX = useMotionValue(0);
-  const blobY = useMotionValue(0);
-  const blobSpringX = useSpring(blobX, { damping: 30, stiffness: 90 });
-  const blobSpringY = useSpring(blobY, { damping: 30, stiffness: 90 });
-  const blob2X = useSpring(useMotionValue(0), { damping: 30, stiffness: 80 });
-  const blob2Y = useSpring(useMotionValue(0), { damping: 30, stiffness: 80 });
-
-  useEffect(() => {
-    if (reducedMotion || !isFinePointer) return;
-    const id = window.setInterval(() => {
-      blobX.set((Math.random() - 0.5) * 60);
-      blobY.set((Math.random() - 0.5) * 40);
-      blob2X.set((Math.random() - 0.5) * 50);
-      blob2Y.set((Math.random() - 0.5) * 45);
-    }, 2800);
-    return () => window.clearInterval(id);
-  }, [reducedMotion, isFinePointer, blobX, blobY, blob2X, blob2Y]);
+  const canvasRef = useRef<HTMLElement>(null);
+  const [rulerMark, setRulerMark] = useState<RulerMark | null>(null);
+  const handleMeasure = useCallback((mark: RulerMark) => setRulerMark(mark), []);
 
   return (
     <section
       id="home"
-      ref={sectionRef}
-      onMouseMove={(e) => {
-        parallaxHandlers.onMouseMove?.(e);
-        heroTilt.handlers.onMouseMove(e);
-      }}
-      onMouseLeave={() => {
-        parallaxHandlers.onMouseLeave?.();
-        heroTilt.handlers.onMouseLeave();
-      }}
-      className="relative isolate pt-20 pb-10 sm:pt-16 sm:pb-14"
+      ref={canvasRef}
+      className="relative isolate flex min-h-[100svh] flex-col overflow-hidden pb-24 pt-7"
     >
-      {/* Decorative blobs — contained separately so they don't clip the draggable card */}
-      <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-        <motion.div
-          aria-hidden="true"
-          className="hero-blob absolute -left-24 top-24 h-72 w-72 opacity-20 sm:h-96 sm:w-96"
-          style={{
-            background: "var(--color-accent-violet)",
-            x: blobSpringX,
-            y: blobSpringY,
-          }}
-          animate={reducedMotion ? undefined : { scale: [1, 1.05, 0.98, 1] }}
-          transition={reducedMotion ? undefined : { duration: 22, repeat: Infinity, ease: "easeInOut" }}
-        />
-        <motion.div
-          aria-hidden="true"
-          className="hero-blob-2 absolute right-[-5%] top-56 h-60 w-60 opacity-15 sm:h-80 sm:w-80"
-          style={{
-            background: "var(--color-accent-cyan)",
-            x: blob2X,
-            y: blob2Y,
-          }}
-          animate={reducedMotion ? undefined : { scale: [1, 0.96, 1.06, 1] }}
-          transition={reducedMotion ? undefined : { duration: 26, repeat: Infinity, ease: "easeInOut", delay: 2 }}
-        />
-        <motion.div
-          aria-hidden="true"
-          className="hero-blob-3 absolute left-[45%] bottom-0 h-56 w-56 opacity-15 sm:h-72 sm:w-72"
-          style={{ background: "var(--color-accent-amber)" }}
-          animate={reducedMotion ? undefined : { x: [0, 20, -20, 0], y: [0, -10, 15, 0], scale: [1, 1.04, 0.97, 1] }}
-          transition={reducedMotion ? undefined : { duration: 28, repeat: Infinity, ease: "easeInOut", delay: 1 }}
-        />
-      </div>
+      <CanvasRuler mark={rulerMark} />
 
-      <Container className="relative z-10 grid grid-cols-1 items-center justify-between gap-12 md:grid-cols-[auto_auto] md:items-center">
-        <motion.div style={{ x, y }} className="relative order-1 md:order-1">
-          <IdCard />
-        </motion.div>
-
-        <motion.div
-          style={{ rotateX: heroTilt.rotateX, rotateY: heroTilt.rotateY, transformPerspective: 1400 }}
-          variants={staggerContainer(0.12, 0.1)}
-          initial="hidden"
-          animate="show"
-          className="order-2 flex max-w-3xl flex-col items-start gap-4 md:order-2"
-        >
-          <motion.p variants={tokenReveal} className="flex items-center gap-2 text-3xl text-neutral-600">
-            <span className="relative inline-flex h-3 w-3" />
-            Hi, I am
-          </motion.p>
-          <motion.h1
-            variants={staggerContainer(0.09, 0)}
-            className="-mt-2 text-7xl md:text-8xl leading-none"
-          >
-            <MarkerHighlight delay={0.5}>
-              <motion.span variants={scrapbookWord(0)} className="inline-block">
-                <span className="shimmer-text">Sushma</span>
-              </motion.span>{" "}
-              <motion.span variants={scrapbookWord(1)} className="inline-block scribble-underline">
-                Acharya
-              </motion.span>
-            </MarkerHighlight>
-          </motion.h1>
-
-          <motion.div variants={tokenReveal}>
-            <RoleRotator />
-          </motion.div>
-
-          <motion.p
-            variants={tokenReveal}
-            className="text-xl md:text-2xl max-w-xl text-balance text-neutral-600"
-          >
-            <span className="marker-highlight inline-block px-1">{personal.role}</span>{" "}
-            at Kathmandu University
-          </motion.p>
-          <motion.p
-            variants={tokenReveal}
-            className="text-xl md:text-2xl max-w-xl text-balance text-neutral-600"
-          >
-            Building <span className="font-semibold text-accent-pink">apps</span>,
-            {" "}<span className="font-semibold text-accent-cyan">AI-powered tooling</span>, and{" "}
-            <span className="font-semibold text-accent-violet">interactive 3D experiences</span>.
-          </motion.p>
-
-
-          <motion.div
-            variants={tokenReveal}
-            className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-semibold uppercase tracking-wider text-neutral-500"
-          >
-            <a
-              href={`mailto:${personal.email}`}
-              data-cursor-label="EMAIL"
-              className="underline decoration-2 decoration-transparent underline-offset-4 transition-colors hover:text-accent-violet hover:decoration-accent-violet"
+      <Container className="relative z-10 flex flex-1 items-center !max-w-7xl">
+        <div className="grid w-full grid-cols-1 items-center gap-14 lg:grid-cols-[1fr_auto] lg:gap-8">
+          <div className="flex flex-col items-center gap-8 pt-10">
+            <motion.div
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.1 }}
             >
-              Email
-            </a>
-            <span className="text-neutral-300" aria-hidden="true">·</span>
-            <a
-              href={personal.github}
-              target="_blank"
-              rel="noopener noreferrer"
-              data-cursor-label="GITHUB"
-              className="underline decoration-2 decoration-transparent underline-offset-4 transition-colors hover:text-accent-violet hover:decoration-accent-violet"
+              <LiveClock />
+            </motion.div>
+
+            <div className="relative mt-16" style={{ "--ransom-base": "clamp(2.6rem, 12vw, 8.5rem)" } as CSSProperties}>
+              {/* Bubble + chiya cup perch on the top edge of the selection */}
+              <div className="absolute -top-[4.6rem] right-0 z-20 sm:right-6">
+                <SpeechBubble />
+              </div>
+              <DraggableSticker bounds={canvasRef} rotate={-10} delay={1} className="-left-6 -top-28 sm:-left-20 sm:-top-24" label="Cup of chiya">
+                <ChiyaCup />
+              </DraggableSticker>
+
+              <SelectionBox canvasRef={canvasRef} onMeasure={handleMeasure}>
+                <h1 className="flex items-end justify-center gap-[0.04em]" aria-label={personal.name}>
+                  {NAME.split("").map((char, i) => (
+                    <RansomLetter key={i} char={char} order={i} styleIndex={LETTER_STYLE_ORDER[i]} />
+                  ))}
+                </h1>
+              </SelectionBox>
+            </div>
+
+            <motion.p
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.8, delay: 1.2 }}
+              className="mt-6 max-w-xl text-balance text-center font-mono text-sm text-text-secondary"
             >
-              GitHub
-            </a>
-            <span className="text-neutral-300" aria-hidden="true">·</span>
-            <a
-              href={personal.linkedin}
-              target="_blank"
-              rel="noopener noreferrer"
-              data-cursor-label="LINKEDIN"
-              className="underline decoration-2 decoration-transparent underline-offset-4 transition-colors hover:text-accent-violet hover:decoration-accent-violet"
+              {personal.role} at {personal.university}, building full-stack web apps and AI-powered tools.
+            </motion.p>
+
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.7, ease: easeOutExpo, delay: 1.25 }}
             >
-              LinkedIn
-            </a>
-          </motion.div>
-        </motion.div>
+              <AvailablePill />
+            </motion.div>
+
+            <SkillTags />
+
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.7, ease: easeOutExpo, delay: 1.6 }}
+              className="flex flex-wrap items-center justify-center gap-4"
+            >
+              <Button href="#projects" cursorLabel="VIEW">
+                See my work
+              </Button>
+              <Button href="#contact" variant="secondary" cursorLabel="SAY HI">
+                Get in touch
+              </Button>
+            </motion.div>
+          </div>
+
+          <div className="lg:self-start">
+            <IdCard />
+          </div>
+        </div>
       </Container>
 
       <ScrollIndicator />

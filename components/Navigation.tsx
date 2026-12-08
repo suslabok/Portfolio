@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { motion, AnimatePresence, useScroll, useSpring, useMotionValueEvent } from "framer-motion";
 import { ArrowUp, Download, Home, UserRound, Milestone, Layers, FolderKanban, Mail } from "lucide-react";
@@ -64,7 +63,7 @@ function DockTooltip({ children }: { children: React.ReactNode }) {
   return (
     <span
       role="tooltip"
-      className="pointer-events-none absolute left-full ml-3 -translate-x-1 whitespace-nowrap rounded-lg bg-[#1c1512]/95 px-2.5 py-1 text-[11px] font-medium tracking-wide text-white opacity-0 shadow-[0_6px_18px_rgba(0,0,0,0.35)] backdrop-blur-sm transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100"
+      className="pointer-events-none absolute left-full ml-3 -translate-x-1 whitespace-nowrap rounded-lg bg-[#16153a]/95 px-2.5 py-1 text-[11px] font-medium tracking-wide text-white opacity-0 shadow-[0_6px_18px_rgba(0,0,0,0.35)] backdrop-blur-sm transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100"
     >
       {children}
     </span>
@@ -73,42 +72,6 @@ function DockTooltip({ children }: { children: React.ReactNode }) {
 
 interface DirectionProps {
   direction?: "vertical" | "horizontal";
-}
-
-function DockBrand({ direction = "vertical" }: DirectionProps) {
-  const isHorizontal = direction === "horizontal";
-
-  return (
-    <Link
-      href="#home"
-      data-cursor-label="HOME"
-      className={cn(
-        "group relative flex items-center justify-center",
-        isHorizontal ? "mx-0.5" : "mt-3"
-      )}
-    >
-      {!isHorizontal && <div className="sidebar-pin" aria-hidden="true" />}
-      <motion.div
-        whileHover={{ rotate: 0, scale: 1.06 }}
-        initial={{ rotate: -3 }}
-        transition={pillTransition}
-        className={cn(
-          "relative shrink-0 overflow-hidden rounded-full border-2 border-white/70 shadow-[0_4px_10px_rgba(0,0,0,0.35)]",
-          isHorizontal ? "h-9 w-9" : "h-12 w-12"
-        )}
-      >
-        <Image
-          src="/images/profile.jpg"
-          alt="Sushma Acharya"
-          fill
-          sizes={isHorizontal ? "36px" : "48px"}
-          className="object-cover"
-          draggable={false}
-        />
-      </motion.div>
-      <DockTooltip>Sushma Acharya</DockTooltip>
-    </Link>
-  );
 }
 
 function DockLogoMark({ direction = "vertical" }: DirectionProps) {
@@ -127,7 +90,7 @@ function DockLogoMark({ direction = "vertical" }: DirectionProps) {
       <motion.span
         aria-hidden="true"
         className={cn(
-          "absolute inset-0 flex items-center justify-center gap-0.5 font-serif font-bold tracking-tight text-[#8a5a52]",
+          "absolute inset-0 flex items-center justify-center gap-0.5 font-serif font-bold tracking-tight text-[#1d1b5e]",
           isHorizontal ? "text-xl" : "text-3xl"
         )}
         initial={{ opacity: 0.92 }}
@@ -141,7 +104,7 @@ function DockLogoMark({ direction = "vertical" }: DirectionProps) {
       {/* Name cut across the middle of the letters */}
       <span
         className={cn(
-          "absolute left-1/2 top-[50%] -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-sm bg-[#f7f2e9] px-1 py-[1px] font-mono font-medium uppercase leading-none tracking-[0.03em] text-[#8a5a52] shadow-[0_1px_2px_rgba(0,0,0,0.15)]",
+          "absolute left-1/2 top-[50%] -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-sm bg-[#f6f6f3] px-1 py-[1px] font-mono font-medium uppercase leading-none tracking-[0.03em] text-[#1d1b5e] shadow-[0_1px_2px_rgba(0,0,0,0.15)]",
           isHorizontal ? "text-[4.5px]" : "text-[5.5px]"
         )}
       >
@@ -190,7 +153,7 @@ function DockNavList({ activeId, layoutIdPrefix, direction = "vertical" }: DockN
               <motion.span
                 layoutId={`${layoutIdPrefix}-active-fill`}
                 transition={pillTransition}
-                className="absolute inset-0 rounded-2xl bg-[#a9695c] shadow-[0_4px_14px_rgba(0,0,0,0.35)]"
+                className="absolute inset-0 rounded-2xl bg-[#3a3fe0] shadow-[0_4px_14px_rgba(0,0,0,0.35)]"
               />
             )}
             {!isActive && (
@@ -248,7 +211,6 @@ export function Sidebar() {
         transition={{ duration: 0.6, ease: easeOutExpo }}
         className="glass-dock fixed left-3 top-1/2 z-40 hidden w-[96px] -translate-y-1/2 flex-col items-center rounded-[32px] py-3 sm:left-4 sm:flex sm:w-[104px]"
       >
-        <DockBrand />
         <DockLogoMark />
 
         <div className="mx-3 mb-1 mt-1 h-px w-6 bg-text-primary/15" />
@@ -269,7 +231,6 @@ export function Sidebar() {
         className="glass-dock fixed inset-x-3 bottom-3 z-40 flex items-center gap-1 rounded-[28px] px-1.5 py-1.5 sm:hidden"
         style={{ paddingBottom: "calc(0.375rem + env(safe-area-inset-bottom))" }}
       >
-        <DockBrand direction="horizontal" />
         <DockLogoMark direction="horizontal" />
 
         <div className="mx-0.5 h-7 w-px shrink-0 bg-text-primary/15" />

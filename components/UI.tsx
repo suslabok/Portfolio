@@ -69,12 +69,12 @@ export function Button({
   download,
 }: ButtonProps) {
   const base =
-    "group inline-flex items-center gap-2 border-2 px-5 py-3 text-sm font-bold tracking-wide transition-all duration-200 ease-out";
+    "group inline-flex items-center gap-2 rounded-md border-2 border-[#16153a] px-5 py-3 text-sm font-bold tracking-wide transition-all duration-200 ease-out hover:-translate-y-0.5 active:translate-y-0";
 
   const styles =
     variant === "primary"
-      ? "bg-[#8a5a52] text-white border-[#8a5a52] hover:-translate-y-0.5 hover:bg-[#75473f] hover:shadow-[4px_4px_0_#e8d34a]"
-      : "bg-bg-elevated text-text-primary border-border hover:border-accent-violet hover:text-accent-violet";
+      ? "bg-[#16153a] text-white shadow-[4px_4px_0_var(--color-pop-lime)] hover:shadow-[6px_6px_0_var(--color-pop-lime)]"
+      : "bg-white text-[#16153a] shadow-[4px_4px_0_#16153a] hover:bg-[var(--color-pop-lime)] hover:shadow-[6px_6px_0_#16153a]";
 
   return (
     <Magnetic>
@@ -153,7 +153,7 @@ interface LogoMarkProps {
   color?: string;
 }
 
-export function LogoMark({ compact = false, color = "#8a5a52" }: LogoMarkProps) {
+export function LogoMark({ compact = false, color = "#1d1b5e" }: LogoMarkProps) {
   if (compact) {
     return (
       <div className="relative inline-flex h-14 w-16 select-none items-center justify-center">
@@ -171,7 +171,7 @@ export function LogoMark({ compact = false, color = "#8a5a52" }: LogoMarkProps) 
 
         {/* Name cut across the middle of the letters */}
         <span
-          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap bg-[#f7f2e9] px-1 py-[1px] font-mono text-[5.5px] font-medium uppercase leading-none tracking-[0.03em] shadow-[0_1px_2px_rgba(0,0,0,0.15)]"
+          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap bg-[#f6f6f3] px-1 py-[1px] font-mono text-[5.5px] font-medium uppercase leading-none tracking-[0.03em] shadow-[0_1px_2px_rgba(0,0,0,0.15)]"
           style={{ color }}
         >
           Sushma Acharya

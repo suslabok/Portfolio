@@ -19,13 +19,14 @@ import {
   X,
   Terminal,
 } from "lucide-react";
-import { Container, TagLabel, MarkerHighlight } from "@/components/UI";
-import { Reveal } from "@/components/Animations";
+import { Container } from "@/components/UI";
+import { SectionHeading } from "@/components/Canvas";
+import { AmbientBlob, Reveal } from "@/components/Animations";
 import { useReducedMotion } from "@/lib/hooks";
 import { cn, getInitials } from "@/lib/utils";
 import { projects } from "@/lib/data";
 import type { Project } from "@/lib/data";
-import { fadeUp, tokenReveal, easeOutExpo, easeOutQuart } from "@/lib/motion";
+import { easeOutExpo, easeOutQuart } from "@/lib/motion";
 
 /** Per-project accent colour pairs for glow + bar, keyed by index in `projects`. */
 const ACCENTS: [string, string][] = [
@@ -36,26 +37,40 @@ const ACCENTS: [string, string][] = [
   ["var(--color-accent-violet)", "var(--color-accent-amber)"],
 ];
 
-const CARD_HEIGHT = 460; // shared by every card so side cards match the center card's height
+const CARD_HEIGHT = 500; // shared by every card so side cards match the center card's height
 const GAP = -60; // negative = overlap: each card tucks partly under its neighbor instead of sitting apart
 const SWIPE_THRESHOLD = 60; // px of drag before a swipe counts as a navigation
 const MAX_VISIBLE_DISTANCE = 2; // show active card plus 2 neighbors on each side (5 total)
 
-/** Per-distance-from-center sizing — index 0 is the active card, 1 is the immediate neighbor, 2 is the outer neighbor. */
-const TIERS = [
-  { width: 420, opacity: 1, scale: 1 },
-  { width: 240, opacity: 0.65, scale: 0.86 },
-  { width: 160, opacity: 0.35, scale: 0.74 },
-] as const;
+interface Tier {
+  width: number;
+  opacity: number;
+  scale: number;
+}
 
-/** Distance from the center, in px, of each tier's card center — derived from GAP + the actual widths so the
- *  empty space between adjacent card edges stays constant no matter how much each tier shrinks. */
-const CENTER_OFFSETS: number[] = TIERS.reduce<number[]>((offsets, tier, i) => {
-  if (i === 0) return [0];
-  const prevHalf = TIERS[i - 1].width / 2;
-  const currHalf = tier.width / 2;
-  return [...offsets, offsets[i - 1] + prevHalf + GAP + currHalf];
-}, []);
+/**
+ * Per-distance-from-center sizing: index 0 is the active card, 1 the immediate neighbour,
+ * 2 the outer neighbour. Scales with the slider's width so the active card always fits on phones.
+ */
+function getTiers(containerWidth: number): Tier[] {
+  const active = Math.min(420, Math.max(260, containerWidth - 32));
+  const k = Math.min(1, containerWidth / 960);
+  return [
+    { width: active, opacity: 1, scale: 1 },
+    { width: Math.max(150, 240 * k), opacity: containerWidth < 640 ? 0.45 : 0.65, scale: 0.86 },
+    { width: Math.max(110, 160 * k), opacity: containerWidth < 640 ? 0 : 0.35, scale: 0.74 },
+  ];
+}
+
+/** Distance from the center, in px, of each tier's card center, so the overlap between neighbours stays constant. */
+function getCenterOffsets(tiers: Tier[]): number[] {
+  return tiers.reduce<number[]>((offsets, tier, i) => {
+    if (i === 0) return [0];
+    const prevHalf = tiers[i - 1].width / 2;
+    const currHalf = tier.width / 2;
+    return [...offsets, offsets[i - 1] + prevHalf + GAP + currHalf];
+  }, []);
+}
 
 /** Shortest signed distance from `index` to `active` around a circular track of length `length`. */
 function circularDiff(index: number, active: number, length: number) {
@@ -69,20 +84,22 @@ interface SlideCardProps {
   project: Project;
   index: number;
   diff: number;
+  tiers: Tier[];
+  offsets: number[];
   onSelect: () => void;
   onOpen: (project: Project) => void;
 }
 
 /** One card in the slider — full-size and opaque at diff===0, smaller and dimmed at diff===±1. */
-function SlideCard({ project, index, diff, onSelect, onOpen }: SlideCardProps) {
+function SlideCard({ project, index, diff, tiers, offsets, onSelect, onOpen }: SlideCardProps) {
   const [imageFailed, setImageFailed] = useState(false);
   const showImage = Boolean(project.image) && !imageFailed;
   const [hovered, setHovered] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
 
   const [c1, c2] = ACCENTS[index % ACCENTS.length];
-  const distance = Math.min(Math.abs(diff), TIERS.length - 1);
-  const tier = TIERS[distance];
+  const distance = Math.min(Math.abs(diff), tiers.length - 1);
+  const tier = tiers[distance];
   const isActive = diff === 0;
   const isNear = distance === 1;
   const isVisible = Math.abs(diff) <= MAX_VISIBLE_DISTANCE;
@@ -121,23 +138,32 @@ function SlideCard({ project, index, diff, onSelect, onOpen }: SlideCardProps) {
       onMouseMove={onMouseMove}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={onMouseLeave}
-      className={cn("absolute top-0 left-1/2 flex flex-col overflow-hidden rounded-3xl border cursor-pointer")}
+      className={cn(
+        "absolute top-0 left-1/2 flex cursor-pointer flex-col overflow-hidden rounded-3xl border transition-[box-shadow,border-color] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]"
+      )}
+      initial={false}
       style={{
         height: CARD_HEIGHT,
-        width: tier.width,
         backgroundImage: tintedBg,
-        borderColor: `color-mix(in srgb, ${c1} ${isActive ? 45 : isNear ? 22 : 12}%, var(--color-border-strong))`,
-        boxShadow: isActive
-          ? `0 24px 60px -16px color-mix(in srgb, ${c1} 38%, transparent), 0 10px 24px -14px rgba(45,36,32,0.25)`
-          : `0 10px 30px -12px color-mix(in srgb, ${c1} ${isNear ? 20 : 10}%, transparent)`,
+        borderWidth: 2,
+        borderColor: isActive ? "#16153a" : "rgba(22,21,58,0.25)",
+        boxShadow: isActive ? "6px 6px 0 #16153a" : "3px 3px 0 rgba(22,21,58,0.18)",
       }}
       animate={{
-        x: Math.sign(diff) * CENTER_OFFSETS[distance] - tier.width / 2,
+        x: Math.sign(diff) * offsets[distance] - tier.width / 2,
+        width: tier.width,
         scale: tier.scale,
         opacity: isVisible ? tier.opacity : 0,
         zIndex: 20 - distance,
       }}
-      transition={{ type: "spring", stiffness: 260, damping: 30 }}
+      transition={{
+        type: "spring",
+        stiffness: 170,
+        damping: 26,
+        mass: 0.9,
+        opacity: { duration: 0.45, ease: easeOutQuart },
+        zIndex: { duration: 0 },
+      }}
       onClick={handleClick}
       role="button"
       tabIndex={isVisible ? 0 : -1}
@@ -165,7 +191,12 @@ function SlideCard({ project, index, diff, onSelect, onOpen }: SlideCardProps) {
       />
 
       {/* Image */}
-      <div className="relative z-20 w-full shrink-0 overflow-hidden bg-bg-elevated-2" style={{ height: isActive ? "50%" : "44%" }}>
+      <motion.div
+        className="relative z-20 w-full shrink-0 overflow-hidden bg-bg-elevated-2"
+        initial={false}
+        animate={{ height: isActive ? "50%" : "44%" }}
+        transition={{ duration: 0.6, ease: easeOutExpo }}
+      >
         {showImage ? (
           <Image
             src={project.image as string}
@@ -190,7 +221,7 @@ function SlideCard({ project, index, diff, onSelect, onOpen }: SlideCardProps) {
             </span>
           </div>
         )}
-      </div>
+      </motion.div>
 
       {/* Content */}
       <div className="relative z-20 flex flex-1 flex-col gap-2 p-5 sm:p-6">
@@ -280,6 +311,19 @@ interface ProjectsSliderProps {
 function ProjectsSlider({ onOpen }: ProjectsSliderProps) {
   const length = projects.length;
   const [active, setActive] = useState(0);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [trackWidth, setTrackWidth] = useState(1024);
+
+  useEffect(() => {
+    const el = trackRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) => setTrackWidth(entry.contentRect.width));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const tiers = useMemo(() => getTiers(trackWidth), [trackWidth]);
+  const offsets = useMemo(() => getCenterOffsets(tiers), [tiers]);
 
   const goTo = useCallback((index: number) => setActive(((index % length) + length) % length), [length]);
   const next = useCallback(() => goTo(active + 1), [active, goTo]);
@@ -309,7 +353,7 @@ function ProjectsSlider({ onOpen }: ProjectsSliderProps) {
 
   return (
     <div className="relative flex flex-col items-center gap-6">
-      <div className="relative w-full overflow-hidden" style={{ height: CARD_HEIGHT, perspective: 1200 }}>
+      <div ref={trackRef} className="relative w-full overflow-hidden" style={{ height: CARD_HEIGHT, perspective: 1200 }}>
         <motion.div
           className="absolute inset-0 flex items-center justify-center"
           drag="x"
@@ -324,6 +368,8 @@ function ProjectsSlider({ onOpen }: ProjectsSliderProps) {
                 project={project}
                 index={index}
                 diff={diff}
+                tiers={tiers}
+                offsets={offsets}
                 onSelect={() => goTo(active + diff)}
                 onOpen={onOpen}
               />
@@ -338,7 +384,7 @@ function ProjectsSlider({ onOpen }: ProjectsSliderProps) {
           type="button"
           onClick={prev}
           aria-label="Previous project"
-          className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-accent-violet bg-accent-violet text-white transition-colors hover:bg-accent-violet/85"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-md border-2 border-[#16153a] bg-white text-[#16153a] shadow-[3px_3px_0_#16153a] transition-all hover:-translate-y-0.5 hover:bg-[var(--color-pop-lime)] active:translate-y-0 active:shadow-none"
         >
           <ChevronLeft className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -367,7 +413,7 @@ function ProjectsSlider({ onOpen }: ProjectsSliderProps) {
           type="button"
           onClick={next}
           aria-label="Next project"
-          className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-accent-violet bg-accent-violet text-white transition-colors hover:bg-accent-violet/85"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-md border-2 border-[#16153a] bg-white text-[#16153a] shadow-[3px_3px_0_#16153a] transition-all hover:-translate-y-0.5 hover:bg-[var(--color-pop-lime)] active:translate-y-0 active:shadow-none"
         >
           <ChevronRight className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -492,7 +538,7 @@ function ProjectModal({ project, onClose }: ProjectModalProps) {
             initial={{ opacity: 0, scale: 0.96, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 20 }}
-            transition={{ type: "spring", stiffness: 280, damping: 26 }}
+            transition={{ type: "spring", stiffness: 200, damping: 26 }}
             onClick={(e) => e.stopPropagation()}
             className="glass-elevated relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-y-auto rounded-3xl"
           >
@@ -542,11 +588,30 @@ function ProjectModal({ project, onClose }: ProjectModalProps) {
                     className="flex flex-col gap-5"
                   >
                     <div>
-                      <p className="font-mono text-[10px] uppercase tracking-widest text-text-muted">{project.tagline}</p>
+                      <p className="font-mono text-[10px] uppercase tracking-widest text-text-muted">
+                        {project.tagline}
+                      </p>
                       <h3 className="mt-1 text-2xl font-bold text-text-primary sm:text-3xl">{project.title}</h3>
                     </div>
 
                     <p className="text-body-lg max-w-2xl text-text-secondary">{project.description}</p>
+
+                    {project.highlights && (
+                      <ul className="flex flex-col gap-2">
+                        {project.highlights.map((point, i) => (
+                          <motion.li
+                            key={point}
+                            initial={{ opacity: 0, x: -10 }}
+                            animate={{ opacity: 1, x: 0 }}
+                            transition={{ duration: 0.5, delay: 0.1 + i * 0.07, ease: easeOutExpo }}
+                            className="flex gap-2.5 text-[15px] leading-relaxed text-text-secondary"
+                          >
+                            <span aria-hidden="true" className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-accent-pink" />
+                            {point}
+                          </motion.li>
+                        ))}
+                      </ul>
+                    )}
 
                     {/* Tech — terminal block */}
                     <div className="flex items-start gap-2 rounded-xl border border-border bg-bg-elevated-2/70 px-4 py-3">
@@ -604,37 +669,32 @@ export function Projects() {
 
   return (
     <section id="projects" className="relative overflow-hidden py-20 sm:py-28">
-      {/* Ambient blobs — very faint */}
-      <motion.div
-        aria-hidden="true"
-        className="hero-blob absolute -left-20 top-24 h-64 w-64 opacity-[0.07] sm:h-80 sm:w-80"
-        style={{ background: "var(--color-accent-pink)" }}
-        animate={{ x: [0, 20, -10, 0], y: [0, -15, 18, 0] }}
-        transition={{ duration: 28, repeat: Infinity, ease: "easeInOut" }}
+      <AmbientBlob
+        color="var(--color-accent-pink)"
+        className="-left-24 top-20 h-80 w-80 sm:h-96 sm:w-96"
+        opacity={0.13}
+        drift="b"
+        duration={29}
       />
-      <motion.div
-        aria-hidden="true"
-        className="hero-blob-2 absolute right-[-5%] bottom-20 h-56 w-56 opacity-[0.06] sm:h-72 sm:w-72"
-        style={{ background: "var(--color-accent-amber)" }}
-        animate={{ x: [0, -18, 14, 0], y: [0, 16, -12, 0] }}
-        transition={{ duration: 32, repeat: Infinity, ease: "easeInOut", delay: 1.5 }}
+      <AmbientBlob
+        color="var(--color-accent-amber)"
+        className="right-[-6%] bottom-16 h-72 w-72 sm:h-96 sm:w-96"
+        opacity={0.15}
+        drift="c"
+        duration={33}
+        offset={11}
       />
 
       <Container className="flex flex-col gap-12 sm:gap-16">
         {/* ── Section header ── */}
-        <Reveal className="flex flex-col gap-3">
-          <motion.div variants={fadeUp}>
-            <TagLabel>projects</TagLabel>
-          </motion.div>
-          <motion.h2
-            variants={tokenReveal}
-            className="inline-block w-fit -mt-2 text-6xl md:text-7xl leading-none"
-          >
-            <MarkerHighlight>Things I&apos;ve <span className="scribble-underline">built</span></MarkerHighlight>
-          </motion.h2>
-          <motion.p variants={fadeUp} className="text-[15px] leading-relaxed text-text-secondary">
-            From AI-powered platforms to 3D simulators, swipe through the projects below.
-          </motion.p>
+        <Reveal>
+          <SectionHeading
+            index="04"
+            frame="projects"
+            title="Things I've"
+            highlight="built"
+            subtitle="From a full-stack classroom app to AI-powered platforms. Swipe through, or tap a card for details."
+          />
         </Reveal>
         <ProjectsSlider onOpen={setActiveProject} />
       </Container>

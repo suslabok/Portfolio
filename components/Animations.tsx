@@ -1,60 +1,111 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { CSSProperties } from "react";
 import type { HTMLMotionProps } from "framer-motion";
 import {
   AnimatePresence,
   motion,
+  useInView,
   useMotionValue,
   useSpring,
   useTransform,
   useVelocity,
 } from "framer-motion";
-import { MousePointer2 } from "lucide-react";
-import { cursorSpring, easeOutExpo, easeOutQuart, staggerContainer, viewportOnce } from "@/lib/motion";
+import { PenTool } from "lucide-react";
+import { cursorSpring, easeOutQuart, staggerContainer, viewportOnce } from "@/lib/motion";
 import { useReducedMotion, useFinePointer } from "@/lib/hooks";
+import { cn } from "@/lib/utils";
 
 export type RevealProps = HTMLMotionProps<"div"> & {
   stagger?: number;
   delayChildren?: number;
 };
 
-export function AmbientBackground() {
-  const reducedMotion = useReducedMotion();
+interface AmbientBlobProps {
+  /** Any CSS color, e.g. "var(--color-accent-pink)". */
+  color: string;
+  /** Position + size utilities, e.g. "-left-20 top-24 h-72 w-72". */
+  className?: string;
+  opacity?: number;
+  /** "glow" is a soft radial light; "organic" is a translucent paper-cutout shape. */
+  shape?: "glow" | "organic";
+  /** Which drift path to follow, so neighbouring blobs never move in sync. */
+  drift?: "a" | "b" | "c";
+  /** Seconds per drift loop. */
+  duration?: number;
+  /** Seconds to offset the loop by, so blobs start mid-motion instead of at rest. */
+  offset?: number;
+}
 
+/**
+ * Decorative background blob. Drifts with a pure CSS transform animation, which the
+ * browser runs on the compositor thread, so it stays smooth while React is busy.
+ * The glow is a radial gradient rather than a `filter: blur()`, which avoids an
+ * expensive full-size blur every frame. Pauses itself while off-screen.
+ */
+export function AmbientBlob({
+  color,
+  className,
+  opacity = 0.14,
+  shape = "glow",
+  drift = "a",
+  duration = 26,
+  offset = 0,
+}: AmbientBlobProps) {
+  const ref = useRef<HTMLDivElement>(null);
+  const inView = useInView(ref, { margin: "200px" });
+
+  return (
+    <div
+      ref={ref}
+      aria-hidden="true"
+      data-paused={inView ? undefined : ""}
+      className={cn(
+        "ambient-blob pointer-events-none absolute",
+        shape === "glow" ? "ambient-glow" : "ambient-organic",
+        `drift-${drift}`,
+        className
+      )}
+      style={
+        {
+          "--blob-color": color,
+          opacity,
+          animationDuration: `${duration}s`,
+          animationDelay: `-${offset}s`,
+        } as CSSProperties
+      }
+    />
+  );
+}
+
+export function AmbientBackground() {
   return (
     <div aria-hidden="true" className="fixed inset-0 -z-10 overflow-hidden bg-bg">
       <div className="grid-overlay absolute inset-0 opacity-80" />
 
-      <motion.div
-        className="absolute -left-[10%] top-[-15%] h-[520px] w-[520px] rounded-full opacity-[0.16] blur-[120px]"
-        style={{ background: "var(--color-accent-violet)" }}
-        animate={
-          reducedMotion
-            ? undefined
-            : { x: [0, 60, -20, 0], y: [0, 40, 80, 0], scale: [1, 1.08, 0.96, 1] }
-        }
-        transition={{ duration: 26, repeat: Infinity, ease: "easeInOut" }}
+      <AmbientBlob
+        color="var(--color-accent-violet)"
+        className="-left-[14%] -top-[20%] h-[760px] w-[760px]"
+        opacity={0.07}
+        drift="a"
+        duration={30}
       />
-      <motion.div
-        className="absolute right-[-12%] top-[20%] h-[460px] w-[460px] rounded-full opacity-[0.14] blur-[130px]"
-        style={{ background: "var(--color-accent-pink)" }}
-        animate={
-          reducedMotion
-            ? undefined
-            : { x: [0, -50, 30, 0], y: [0, 60, -30, 0], scale: [1, 0.94, 1.1, 1] }
-        }
-        transition={{ duration: 32, repeat: Infinity, ease: "easeInOut", delay: 2 }}
+      <AmbientBlob
+        color="var(--color-accent-pink)"
+        className="-right-[16%] top-[15%] h-[700px] w-[700px]"
+        opacity={0.07}
+        drift="b"
+        duration={36}
+        offset={8}
       />
-      <motion.div
-        className="absolute bottom-[-15%] left-[30%] h-[500px] w-[500px] rounded-full opacity-[0.13] blur-[140px]"
-        style={{ background: "var(--color-accent-amber)" }}
-        animate={
-          reducedMotion
-            ? undefined
-            : { x: [0, 40, -60, 0], y: [0, -50, 20, 0], scale: [1, 1.06, 0.98, 1] }
-        }
-        transition={{ duration: 29, repeat: Infinity, ease: "easeInOut", delay: 4 }}
+      <AmbientBlob
+        color="var(--color-accent-amber)"
+        className="-bottom-[22%] left-[26%] h-[740px] w-[740px]"
+        opacity={0.12}
+        drift="c"
+        duration={33}
+        offset={15}
       />
     </div>
   );
@@ -113,7 +164,7 @@ export function CustomCursor() {
     function handleMove(e: MouseEvent) {
       mx.set(e.clientX);
       my.set(e.clientY);
-      if (!isVisible) setIsVisible(true);
+      setIsVisible(true); // no-op re-render when already visible
     }
     function handleDown(e: MouseEvent) {
       setIsPressed(true);
@@ -130,7 +181,7 @@ export function CustomCursor() {
       setIsVisible(false);
     }
 
-    window.addEventListener("mousemove", handleMove);
+    window.addEventListener("mousemove", handleMove, { passive: true });
     window.addEventListener("mousedown", handleDown);
     window.addEventListener("mouseup", handleUp);
     window.addEventListener("mouseleave", handleLeaveWindow);
@@ -141,7 +192,7 @@ export function CustomCursor() {
       window.removeEventListener("mouseup", handleUp);
       window.removeEventListener("mouseleave", handleLeaveWindow);
     };
-  }, [isFinePointer, isVisible, mx, my]);
+  }, [isFinePointer, mx, my]);
 
   if (!isFinePointer) return null;
 
@@ -163,9 +214,9 @@ export function CustomCursor() {
               top: ripple.y,
               translateX: "-50%",
               translateY: "-50%",
-              borderColor: "var(--color-accent-violet)",
+              borderColor: "var(--color-pop-blue)",
               background:
-                "radial-gradient(circle, color-mix(in srgb, var(--color-accent-violet) 25%, transparent) 0%, transparent 70%)",
+                "radial-gradient(circle, color-mix(in srgb, var(--color-pop-blue) 25%, transparent) 0%, transparent 70%)",
             }}
           />
         ))}
@@ -183,14 +234,16 @@ export function CustomCursor() {
             style={{
               x: sx,
               y: sy,
-              translateX: "-50%",
-              translateY: "-50%",
+              originX: 0,
+              originY: 0,
               rotate: reducedMotion ? 0 : rotate,
               scale,
             }}
           >
-            <MousePointer2
-              className="h-6 w-6 -translate-x-1 -translate-y-1 fill-[var(--color-accent-violet)] text-[var(--color-accent-violet)] drop-shadow-md"
+            {/* Pen-tool cursor: the nib tip (top-left of the icon) sits exactly on the pointer. */}
+            <PenTool
+              className="h-6 w-6 -translate-x-[2px] -translate-y-[2px] fill-white text-[var(--color-pop-blue)] drop-shadow-md"
+              strokeWidth={2.2}
               aria-hidden="true"
             />
           </motion.div>

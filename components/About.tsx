@@ -1,445 +1,173 @@
 "use client";
 
-import {
-  motion,
-  useMotionTemplate,
-  useMotionValue,
-  useSpring,
-} from "framer-motion";
-import {
-  Code2,
-  Braces,
-  Database,
-  Globe2,
-  Cpu,
-  Palette,
-  Sparkles,
-  MapPin,
-} from "lucide-react";
+import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
+import { Braces, Code2, Cpu, Database, Globe2, Languages, MapPin, Palette, Sparkles } from "lucide-react";
+import { Container } from "@/components/UI";
+import { AmbientBlob, Reveal } from "@/components/Animations";
+import { SectionHeading } from "@/components/Canvas";
+import { languages, personal } from "@/lib/data";
+import { easeOutExpo, fadeUp } from "@/lib/motion";
+import { useReducedMotion } from "@/lib/hooks";
 
-import {
-  Container,
-  TagLabel,
-  Button,
-  MarkerHighlight,
-  CornerBrackets,
-} from "@/components/UI";
+const CURRENTLY = [
+  { label: "studying", value: `Computer Engineering, ${personal.university}` },
+  { label: "building", value: "web apps, end to end" },
+  { label: "open to", value: "new opportunities" },
+];
 
-import { Reveal } from "@/components/Animations";
-import { personal } from "@/lib/data";
-import { fadeUp, tokenReveal } from "@/lib/motion";
-import { useRef, useState, useEffect } from "react";
-import { useReducedMotion, useFinePointer } from "@/lib/hooks";
+const FACTS = [
+  { icon: MapPin, text: personal.location },
+  { icon: Languages, text: languages.join(" · ") },
+];
 
 export function About() {
-  const reducedMotion = useReducedMotion();
-  const isFinePointer = useFinePointer();
-  const cardRef = useRef<HTMLDivElement>(null);
-
-  const mx = useMotionValue(-100);
-  const my = useMotionValue(-100);
-
-  const gx = useSpring(mx, {
-    damping: 26,
-    stiffness: 220,
-  });
-
-  const gy = useSpring(my, {
-    damping: 26,
-    stiffness: 220,
-  });
-
-  const maskImage = useMotionTemplate`
-    radial-gradient(
-      340px circle at ${gx}px ${gy}px,
-      rgba(138,90,82,0.08),
-      transparent 60%
-    )
-  `;
-
-  function onCardMove(e: React.MouseEvent<HTMLDivElement>) {
-    if (!cardRef.current || reducedMotion || !isFinePointer) return;
-
-    const r = cardRef.current.getBoundingClientRect();
-
-    mx.set(e.clientX - r.left);
-    my.set(e.clientY - r.top);
-  }
-
-  function onCardLeave() {
-    mx.set(-300);
-    my.set(-300);
-  }
-
   return (
-    <section
-      id="about"
-      className="relative overflow-hidden py-20 sm:py-28"
-    >
-      {/* Ambient background glow */}
-      <motion.div
-        aria-hidden="true"
-        className="absolute right-[-6%] top-20 h-64 w-64 rounded-full opacity-[0.12] blur-[100px] sm:h-80 sm:w-80"
-        style={{
-          background: "var(--color-accent-amber)",
-        }}
-        animate={
-          reducedMotion
-            ? undefined
-            : {
-                x: [0, -20, 10, 0],
-                y: [0, 15, -10, 0],
-              }
-        }
-        transition={
-          reducedMotion
-            ? undefined
-            : {
-                duration: 24,
-                repeat: Infinity,
-                ease: "easeInOut",
-              }
-        }
-      />
-
-      <motion.div
-        aria-hidden="true"
-        className="absolute -left-12 bottom-16 h-56 w-56 rounded-full opacity-[0.1] blur-[90px] sm:h-72 sm:w-72"
-        style={{
-          background: "var(--color-accent-pink)",
-        }}
-        animate={
-          reducedMotion
-            ? undefined
-            : {
-                x: [0, 25, -15, 0],
-                y: [0, -15, 20, 0],
-              }
-        }
-        transition={
-          reducedMotion
-            ? undefined
-            : {
-                duration: 30,
-                repeat: Infinity,
-                ease: "easeInOut",
-                delay: 2,
-              }
-        }
+    <section id="about" className="relative overflow-hidden py-20 sm:py-28">
+      <AmbientBlob
+        color="var(--color-pop-lime)"
+        className="right-[-8%] top-16 h-80 w-80 sm:h-[26rem] sm:w-[26rem]"
+        opacity={0.25}
+        drift="b"
+        duration={26}
       />
 
       <Container>
-        <Reveal className="flex flex-col gap-6">
+        <Reveal className="flex flex-col gap-12">
+          <SectionHeading index="01" frame="about" title="About" highlight="me" />
 
-          {/* Section label */}
-          <motion.div variants={fadeUp}>
-            <TagLabel>about</TagLabel>
-          </motion.div>
-
-          {/* Heading */}
-          <motion.h2
-            variants={tokenReveal}
-            className="inline-block -mt-2 w-fit text-6xl leading-none md:text-7xl"
-          >
-            <MarkerHighlight>
-              About <span className="shimmer-text">Me</span>
-            </MarkerHighlight>
-          </motion.h2>
-
-          {/* About card */}
           <motion.div
-            ref={cardRef}
-            onMouseMove={onCardMove}
-            onMouseLeave={onCardLeave}
             variants={fadeUp}
-            whileHover={{ y: -4 }}
-            transition={{
-              type: "spring",
-              stiffness: 260,
-              damping: 22,
-            }}
-            className="glass-elevated curl-corner group relative w-full max-w-[1200px] overflow-hidden rounded-3xl px-6 py-5 sm:px-10 sm:py-6 notebook-lines"
-            style={{
-              transformPerspective: 1200,
-            }}
+            className="canvas-card grid items-center gap-12 p-6 sm:p-10 lg:grid-cols-[1.25fr_0.75fr]"
           >
-            {/* Mouse-follow glow */}
-            <motion.div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0"
-              style={{
-                backgroundImage: maskImage,
-              }}
-            />
+            <div className="order-2 flex flex-col gap-6 lg:order-1">
+              <div className="flex flex-col gap-4">
+                {personal.about.map((paragraph) => (
+                  <p key={paragraph.slice(0, 24)} className="text-body-lg leading-relaxed text-text-primary">
+                    {paragraph}
+                  </p>
+                ))}
+              </div>
 
-            {/* Corner decoration */}
-            <CornerBrackets className="opacity-60" />
+              <dl className="grid gap-2 rounded-xl border-2 border-dashed border-[#16153a]/20 bg-[var(--color-bg)] p-4 font-mono text-[13px]">
+                {CURRENTLY.map(({ label, value }) => (
+                  <div key={label} className="flex flex-wrap gap-x-3">
+                    <dt className="w-24 shrink-0 text-[var(--color-pop-blue)]">{label}</dt>
+                    <dd className="text-text-primary">{value}</dd>
+                  </div>
+                ))}
+              </dl>
 
-            {/* Tape */}
-            <motion.div
-              aria-hidden="true"
-              className="tape"
-              style={{
-                top: "-10px",
-                left: "30px",
-                transform: "rotate(-8deg)",
-              }}
-            />
+              <ul className="flex flex-wrap gap-2">
+                {FACTS.map(({ icon: Icon, text }, i) => (
+                  <motion.li
+                    key={text}
+                    initial={{ opacity: 0, y: 8 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true }}
+                    transition={{ duration: 0.6, delay: 0.3 + i * 0.08, ease: easeOutExpo }}
+                    className="flex items-center gap-2 rounded-md border-2 border-[#16153a] bg-white px-3 py-1.5 font-mono text-xs font-medium text-text-primary"
+                  >
+                    <Icon size={14} strokeWidth={2.2} className="text-[var(--color-pop-blue)]" aria-hidden="true" />
+                    {text}
+                  </motion.li>
+                ))}
+              </ul>
 
-            {/* Main content — text on the LEFT, avatar on the RIGHT */}
-            <div className="grid items-center gap-10 lg:grid-cols-[1.15fr_0.85fr]">
+              <p className="font-mono text-sm text-text-secondary">
+                <span className="text-[var(--color-pop-blue)]">{"// "}</span>
+                <TypewriterText text="always learning, always building" />
+              </p>
+            </div>
 
-              <motion.div
-                variants={fadeUp}
-                className="relative z-10 order-2 lg:order-1"
-              >
-                <p className="w-full text-left text-body-lg leading-relaxed">
-                  {personal.summary}
-                </p>
-
-                {/* Small visual signature */}
-                <motion.div
-                  className="mt-6 flex items-center gap-3 text-sm text-text-secondary"
-                  initial={{
-                    opacity: 0,
-                    y: 10,
-                  }}
-                  whileInView={{
-                    opacity: 1,
-                    y: 0,
-                  }}
-                  viewport={{
-                    once: true,
-                  }}
-                  transition={{
-                    delay: 0.3,
-                  }}
-                >
-
-                  <span>
-                    Building things with curiosity &amp; creativity.
-                  </span>
-                </motion.div>
-              </motion.div>
-
-              <motion.div
-                initial={{
-                  opacity: 0,
-                  x: 25,
-                  scale: 0.96,
-                }}
-                whileInView={{
-                  opacity: 1,
-                  x: 0,
-                  scale: 1,
-                }}
-                viewport={{
-                  once: true,
-                  margin: "-60px",
-                }}
-                transition={{
-                  duration: 0.7,
-                  ease: [0.16, 1, 0.3, 1],
-                }}
-                className="relative mx-auto h-[360px] w-full max-w-[390px] sm:h-[400px] order-1 lg:order-2"
-              >
-
-                {/* Soft avatar glow */}
-                <motion.div
-                  aria-hidden="true"
-                  className="absolute left-1/2 top-1/2 h-64 w-64 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent-amber/20 blur-3xl"
-                  animate={
-                    reducedMotion
-                      ? undefined
-                      : {
-                          scale: [1, 1.08, 1],
-                          opacity: [0.45, 0.65, 0.45],
-                        }
-                  }
-                  transition={{
-                    duration: 5,
-                    repeat: Infinity,
-                    ease: "easeInOut",
-                  }}
-                />
-
-                {/* Decorative paper circle */}
-                <div
-                  aria-hidden="true"
-                  className="absolute left-1/2 top-1/2 h-[280px] w-[270px] -translate-x-1/2 -translate-y-1/2 rotate-[-3deg] rounded-[45%] border-2 border-accent-pink/20 bg-accent-amber/10"
-                />
-                <motion.div
-                  className="absolute left-1/2 top-1/2 z-10 h-[330px] w-[265px] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[45%] border-2 border-white/50 bg-[#f4e8d8] shadow-[0_25px_70px_rgba(60,40,35,0.18)]"
-                  whileHover={
-                    reducedMotion
-                      ? undefined
-                      : {
-                          rotate: 1.5,
-                          scale: 1.02,
-                        }
-                  }
-                  transition={{
-                    type: "spring",
-                    stiffness: 240,
-                    damping: 18,
-                  }}
-                >
-                  <img
-                    src="/images/it-girl-avatar.png"
-                    alt="Illustrated developer avatar"
-                    className="h-full w-full object-contain object-bottom"
-                  />
-
-                  {/* Soft overlay (lightened so it doesn't wash out the flat-color illustration) */}
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/5 via-transparent to-white/5"
-                  />
-                </motion.div>
-
-                <FloatingIcon
-                  className="left-2 top-12 rotate-[-10deg]"
-                  delay={0}
-                  reducedMotion={reducedMotion}
-                >
-                  <Code2 size={26} strokeWidth={2.2} />
-                </FloatingIcon>
-
-
-                <FloatingIcon
-                  className="right-2 top-20 rotate-[8deg]"
-                  delay={0.6}
-                  reducedMotion={reducedMotion}
-                >
-                  <Braces size={25} strokeWidth={2.2} />
-                </FloatingIcon>
-
-                <FloatingIcon
-                  className="left-0 top-[45%] rotate-[7deg]"
-                  delay={1.2}
-                  reducedMotion={reducedMotion}
-                >
-                  <Database size={25} strokeWidth={2.2} />
-                </FloatingIcon>
-
-                <FloatingIcon
-                  className="right-0 top-[43%] rotate-[-8deg]"
-                  delay={1.8}
-                  reducedMotion={reducedMotion}
-                >
-                  <Globe2 size={25} strokeWidth={2.2} />
-                </FloatingIcon>
-
-                <FloatingIcon
-                  className="left-8 bottom-12 rotate-[-8deg]"
-                  delay={2.2}
-                  reducedMotion={reducedMotion}
-                >
-                  <Cpu size={24} strokeWidth={2.2} />
-                </FloatingIcon>
-
-
-                <FloatingIcon
-                  className="right-8 bottom-14 rotate-[9deg]"
-                  delay={2.8}
-                  reducedMotion={reducedMotion}
-                >
-                  <Palette size={24} strokeWidth={2.2} />
-                </FloatingIcon>
-                <motion.div
-                  aria-hidden="true"
-                  className="absolute right-[18%] top-[5%] z-20 text-accent-pink"
-                  animate={
-                    reducedMotion
-                      ? undefined
-                      : {
-                          rotate: [0, 12, -8, 0],
-                          scale: [1, 1.15, 1],
-                        }
-                  }
-                  transition={{
-                    duration: 4,
-                    repeat: Infinity,
-                    ease: "easeInOut",
-                  }}
-                >
-                  <Sparkles size={25} />
-                </motion.div>
-
-                {/* Small decorative dots */}
-                <div className="absolute left-[17%] top-[25%] z-20 h-3 w-3 rounded-full bg-accent-amber shadow-sm" />
-
-                <div className="absolute right-[13%] bottom-[30%] z-20 h-2.5 w-2.5 rounded-full bg-accent-pink shadow-sm" />
-
-                <motion.div
-                  className="absolute bottom-3 left-1/2 z-30 -translate-x-1/2 rotate-[-3deg] whitespace-nowrap rounded-full border border-accent-pink/30 bg-[#fff8eb] px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-accent-pink shadow-md"
-                  animate={
-                    reducedMotion
-                      ? undefined
-                      : {
-                          y: [0, -5, 0],
-                        }
-                  }
-                  transition={{
-                    duration: 3,
-                    repeat: Infinity,
-                    ease: "easeInOut",
-                  }}
-                >
-                  <span className="mr-1">✦</span>
-                  design + code
-                </motion.div>
-
-              </motion.div>
-
+            <div className="order-1 lg:order-2">
+              <AvatarShowcase />
             </div>
           </motion.div>
-
-<motion.div
-  variants={fadeUp}
-  className="flex flex-col items-center justify-between gap-6 pt-6 sm:flex-row sm:gap-4"
->
-  <motion.span
-    whileHover={{
-      y: -3,
-      scale: 1.03,
-    }}
-    transition={{
-      type: "spring",
-      stiffness: 400,
-      damping: 18,
-    }}
-    className="group/chip relative flex shrink-0 cursor-default items-center gap-2 rounded-full border-2 border-border bg-bg-elevated px-4 py-1.5 text-xs font-medium text-text-secondary shadow-sm transition-colors hover:border-accent-pink/60 hover:text-accent-pink"
-  >
-    <MapPin size={14} strokeWidth={2.2} className="text-accent-amber" />
-    Bhaktapur, Nepal
-  </motion.span>
-
-  {/* Quote — center */}
-  <div className="flex items-center justify-center gap-2 order-first sm:order-none">
-    <span className="text-accent-pink">✦</span>
-    <p className="font-mono text-sm italic tracking-wide text-text-secondary">
-      <TypewriterText text="always learning, always building" />
-    </p>
-    <span className="text-accent-pink">✦</span>
-  </div>
-
-  {/* Resume — right */}
-  <Button
-    href={personal.resumeUrl}
-    cursorLabel="RESUME"
-    download
-  >
-    Download Resume
-  </Button>
-</motion.div>
-
         </Reveal>
       </Container>
     </section>
   );
 }
 
+const ORBIT_ICONS = [
+  { Icon: Code2, className: "left-2 top-12 rotate-[-10deg]", delay: 0 },
+  { Icon: Braces, className: "right-2 top-20 rotate-[8deg]", delay: 0.6 },
+  { Icon: Database, className: "left-0 top-[45%] rotate-[7deg]", delay: 1.2 },
+  { Icon: Globe2, className: "right-0 top-[43%] rotate-[-8deg]", delay: 1.8 },
+  { Icon: Cpu, className: "bottom-12 left-8 rotate-[-8deg]", delay: 2.2 },
+  { Icon: Palette, className: "bottom-14 right-8 rotate-[9deg]", delay: 2.8 },
+];
+
+/** Illustrated avatar in a soft oval, with tool icons bobbing around it. */
+function AvatarShowcase() {
+  const reducedMotion = useReducedMotion();
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, x: 25, scale: 0.96 }}
+      whileInView={{ opacity: 1, x: 0, scale: 1 }}
+      viewport={{ once: true, margin: "-60px" }}
+      transition={{ duration: 0.8, ease: easeOutExpo }}
+      className="relative mx-auto h-[380px] w-full max-w-[390px] sm:h-[420px]"
+    >
+      {/* soft glow behind the oval */}
+      <motion.div
+        aria-hidden="true"
+        className="absolute left-1/2 top-1/2 h-64 w-64 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--color-pop-lime)]/25 blur-3xl"
+        animate={reducedMotion ? undefined : { scale: [1, 1.08, 1], opacity: [0.5, 0.75, 0.5] }}
+        transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
+      />
+
+      {/* back paper oval, slightly rotated */}
+      <div
+        aria-hidden="true"
+        className="absolute left-1/2 top-1/2 h-[290px] w-[275px] -translate-x-1/2 -translate-y-1/2 rotate-[-3deg] rounded-[45%] border-2 border-[#d9cdbd] bg-[#f7efe4]"
+      />
+
+      {/* avatar oval */}
+      <motion.div
+        className="absolute left-1/2 top-1/2 z-10 h-[340px] w-[270px] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[45%] border-2 border-white/70 bg-[#f3e8da] shadow-[0_25px_70px_rgba(22,21,58,0.16)]"
+        whileHover={reducedMotion ? undefined : { rotate: 1.5, scale: 1.02 }}
+        transition={{ type: "spring", stiffness: 220, damping: 18 }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/images/it-girl-avatar.png"
+          alt="Illustrated avatar of Sushma"
+          className="h-full w-full object-contain object-bottom"
+        />
+      </motion.div>
+
+      {ORBIT_ICONS.map(({ Icon, className, delay }) => (
+        <FloatingIcon key={className} className={className} delay={delay} reducedMotion={reducedMotion}>
+          <Icon size={25} strokeWidth={2.2} />
+        </FloatingIcon>
+      ))}
+
+      <motion.div
+        aria-hidden="true"
+        className="absolute right-[18%] top-[3%] z-20 text-[var(--color-pop-orange)]"
+        animate={reducedMotion ? undefined : { rotate: [0, 12, -8, 0], scale: [1, 1.15, 1] }}
+        transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
+      >
+        <Sparkles size={26} />
+      </motion.div>
+
+      <span aria-hidden="true" className="absolute left-[17%] top-[25%] z-20 h-3 w-3 rounded-full bg-[#e8b93a] shadow-sm" />
+      <span aria-hidden="true" className="absolute bottom-[28%] right-[13%] z-20 h-2.5 w-2.5 rounded-full bg-[var(--color-pop-orange)] shadow-sm" />
+
+      <motion.div
+        className="absolute bottom-2 left-1/2 z-30 -translate-x-1/2 rotate-[-3deg] whitespace-nowrap rounded-full border border-[var(--color-pop-orange)]/30 bg-[#fffaf2] px-4 py-2 font-mono text-xs font-semibold uppercase tracking-[0.16em] text-[var(--color-pop-orange)] shadow-md"
+        animate={reducedMotion ? undefined : { y: [0, -5, 0] }}
+        transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
+      >
+        <span className="mr-1">✦</span>
+        design + code
+      </motion.div>
+    </motion.div>
+  );
+}
 
 function FloatingIcon({
   children,
@@ -448,58 +176,26 @@ function FloatingIcon({
   reducedMotion,
 }: {
   children: React.ReactNode;
-  className?: string;
+  className: string;
   delay: number;
   reducedMotion: boolean;
 }) {
   return (
     <motion.div
       aria-hidden="true"
-      className={`absolute z-30 flex h-14 w-14 items-center justify-center rounded-2xl border border-white/60 bg-[#fff8eb]/90 text-[#5c4b45] shadow-[0_12px_30px_rgba(60,40,35,0.14)] backdrop-blur-sm ${className}`}
-      initial={{
-        opacity: 0,
-        scale: 0.7,
-      }}
-      whileInView={{
-        opacity: 1,
-        scale: 1,
-      }}
-      viewport={{
-        once: true,
-      }}
-      animate={
-        reducedMotion
-          ? undefined
-          : {
-              y: [0, -7, 0],
-              rotate: [0, 2, 0],
-            }
-      }
-      transition={{
-        opacity: {
-          duration: 0.5,
-          delay,
-        },
-        scale: {
-          duration: 0.5,
-          delay,
-          ease: [0.16, 1, 0.3, 1],
-        },
-        y: {
-          duration: 4,
-          repeat: Infinity,
-          ease: "easeInOut",
-          delay,
-        },
-        rotate: {
-          duration: 5,
-          repeat: Infinity,
-          ease: "easeInOut",
-          delay,
-        },
-      }}
+      className={`absolute z-30 ${className}`}
+      initial={{ opacity: 0, scale: 0.7 }}
+      whileInView={{ opacity: 1, scale: 1 }}
+      viewport={{ once: true }}
+      transition={{ duration: 0.5, delay: delay * 0.3, ease: easeOutExpo }}
     >
-      {children}
+      <motion.div
+        className="flex h-14 w-14 items-center justify-center rounded-2xl border border-white/70 bg-[#fffaf2]/95 text-[#3d3a52] shadow-[0_12px_30px_rgba(22,21,58,0.12)]"
+        animate={reducedMotion ? undefined : { y: [0, -7, 0], rotate: [0, 2, 0] }}
+        transition={{ duration: 4, repeat: Infinity, ease: "easeInOut", delay }}
+      >
+        {children}
+      </motion.div>
     </motion.div>
   );
 }

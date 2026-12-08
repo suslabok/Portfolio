@@ -5,10 +5,10 @@ import type { FormEvent } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { Copy, Check, Mail, FolderGit2, ExternalLink } from "lucide-react";
-import { Container, TagLabel, MarkerHighlight, CornerBrackets, Magnetic } from "@/components/UI";
+import { AmbientBlob } from "@/components/Animations";
+import { Container, MarkerHighlight, TagLabel, Magnetic } from "@/components/UI";
 import { personal } from "@/lib/data";
-import { useTilt } from "@/lib/hooks";
-import { fadeUp, staggerContainer, tokenReveal, viewportOnce } from "@/lib/motion";
+import { fadeUp, staggerContainer, viewportOnce } from "@/lib/motion";
 
 const WEB3FORMS_ACCESS_KEY = process.env.NEXT_PUBLIC_WEB3FORMS_ACCESS_KEY ?? "";
 
@@ -162,54 +162,6 @@ function SocialLinks() {
   );
 }
 
-function FloatingDoodle({
-  emoji,
-  className,
-  duration,
-  delay = 0,
-}: {
-  emoji: string;
-  className: string;
-  duration: number;
-  delay?: number;
-}) {
-  return (
-    <motion.span
-      aria-hidden="true"
-      animate={{ y: [0, -14, 0], rotate: [0, 6, 0, -6, 0] }}
-      transition={{ duration, delay, repeat: Infinity, ease: "easeInOut" }}
-      className={`pointer-events-none absolute hidden select-none text-3xl opacity-70 sm:block ${className}`}
-    >
-      {emoji}
-    </motion.span>
-  );
-}
-
-/**
- * Envelope flap overlay — draws the fold seams (two diagonal lines meeting
- * at a center point) plus a faint shaded triangle so the top of the card
- * reads as a folded envelope back rather than a plain rounded box.
- * Clipped to the card's rounded top corners so it never spills outside.
- */
-function EnvelopeFlap() {
-  return (
-    <div className="pointer-events-none absolute inset-x-0 top-0 z-0 h-28 overflow-hidden rounded-t-[2rem] sm:h-36">
-      <svg
-        viewBox="0 0 400 140"
-        preserveAspectRatio="none"
-        className="h-full w-full"
-        aria-hidden="true"
-      >
-        {/* subtle fold shading */}
-        <polygon points="0,0 400,0 200,120" fill="#8a5a52" opacity="0.08" />
-        {/* fold seams */}
-        <line x1="2" y1="2" x2="200" y2="120" stroke="#8a5a52" strokeWidth="2" />
-        <line x1="398" y1="2" x2="200" y2="120" stroke="#8a5a52" strokeWidth="2" />
-      </svg>
-    </div>
-  );
-}
-
 type SubmitStatus = "idle" | "sending" | "success" | "error";
 
 function ContactForm() {
@@ -321,7 +273,7 @@ function ContactForm() {
         whileHover={{ y: -2 }}
         whileTap={{ scale: 0.97 }}
         data-cursor-label="SEND"
-        className="mt-2 inline-flex items-center justify-center gap-2 self-start border-2 border-[#8a5a52] bg-[#8a5a52] px-6 py-3 text-sm font-bold tracking-wide text-white transition-all duration-200 ease-out hover:bg-[#75473f] hover:shadow-[4px_4px_0_#e8d34a] disabled:cursor-not-allowed disabled:opacity-60"
+        className="mt-2 inline-flex items-center justify-center gap-2 self-start rounded-md border-2 border-[#16153a] bg-[#16153a] px-6 py-3 text-sm font-bold tracking-wide text-white shadow-[4px_4px_0_var(--color-pop-lime)] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[6px_6px_0_var(--color-pop-lime)] disabled:cursor-not-allowed disabled:opacity-60"
       >
         {status === "sending"
           ? "Sending…"
@@ -341,45 +293,81 @@ function ContactForm() {
   );
 }
 
-export function Contact() {
-  const { rotateX, rotateY, handlers } = useTilt({ strength: 8, stiffness: 150 });
-
+function FloatingDoodle({
+  emoji,
+  className,
+  duration,
+  delay = 0,
+}: {
+  emoji: string;
+  className: string;
+  duration: number;
+  delay?: number;
+}) {
   return (
-    <section id="contact" className="relative overflow-hidden py-32 sm:py-44">
-      {/* Ambient glow, now drifting instead of static */}
-      <motion.div
-        aria-hidden="true"
-        animate={{ x: [0, 40, 0, -40, 0], y: [0, -20, 0, 20, 0] }}
-        transition={{ duration: 14, repeat: Infinity, ease: "easeInOut" }}
-        className="absolute left-1/2 top-1/2 h-[420px] w-[720px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-gradient-aurora opacity-10 blur-[160px]"
+    <motion.span
+      aria-hidden="true"
+      animate={{ y: [0, -14, 0], rotate: [0, 6, 0, -6, 0] }}
+      transition={{ duration, delay, repeat: Infinity, ease: "easeInOut" }}
+      className={`pointer-events-none absolute hidden select-none text-3xl opacity-60 sm:block ${className}`}
+    >
+      {emoji}
+    </motion.span>
+  );
+}
+
+/** Envelope fold seams across the top of the card, so it reads as the back of an envelope. */
+function EnvelopeFlap() {
+  return (
+    <div className="pointer-events-none absolute inset-x-0 top-0 z-0 h-28 overflow-hidden rounded-t-[2rem] sm:h-36">
+      <svg viewBox="0 0 400 140" preserveAspectRatio="none" className="h-full w-full" aria-hidden="true">
+        <polygon points="0,0 400,0 200,120" fill="#1d1b5e" opacity="0.05" />
+        <line x1="2" y1="2" x2="200" y2="120" stroke="#1d1b5e" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+        <line x1="398" y1="2" x2="200" y2="120" stroke="#1d1b5e" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+      </svg>
+    </div>
+  );
+}
+
+export function Contact() {
+  return (
+    <section id="contact" className="relative overflow-hidden py-24 sm:py-36">
+      <AmbientBlob
+        color="var(--color-accent-pink)"
+        className="left-[8%] top-[18%] h-[520px] w-[520px]"
+        opacity={0.1}
+        drift="a"
+        duration={22}
+      />
+      <AmbientBlob
+        color="var(--color-accent-amber)"
+        className="right-[6%] bottom-[8%] h-[480px] w-[480px]"
+        opacity={0.14}
+        drift="b"
+        duration={26}
+        offset={6}
       />
 
-      {/* Floating decorative doodles — same "charm" language as the skills box */}
-      <FloatingDoodle emoji="✉️" className="left-[8%] top-[18%]" duration={7} />
-      <FloatingDoodle emoji="📮" className="right-[10%] top-[65%]" duration={9} delay={1} />
-      <FloatingDoodle emoji="✦" className="left-[14%] bottom-[12%]" duration={6} delay={0.4} />
+      <FloatingDoodle emoji="✉️" className="left-[6%] top-[10%]" duration={7} />
+      <FloatingDoodle emoji="📮" className="right-[4%] top-[62%]" duration={9} delay={1} />
+      <FloatingDoodle emoji="✦" className="left-[12%] bottom-[6%]" duration={6} delay={0.4} />
 
       <Container className="relative">
         <motion.div
-          {...handlers}
-          style={{ rotateX, rotateY, transformPerspective: 1000, border: "3px solid #8a5a52" }}
           variants={staggerContainer(0.12)}
           initial="hidden"
           whileInView="show"
           viewport={viewportOnce}
-          className="glass-elevated relative grid grid-cols-1 gap-10 rounded-[2rem] !border-[3px] !border-solid !border-[#8a5a52] px-6 py-12 sm:px-10 sm:py-16 lg:grid-cols-2 lg:divide-x lg:divide-[#8a5a52]/40 lg:gap-x-0 lg:gap-y-10"
+          className="relative grid grid-cols-1 gap-10 rounded-[2rem] border-[3px] border-[#1d1b5e] bg-white px-6 py-12 shadow-[6px_6px_0_#1d1b5e] sm:px-10 sm:py-16 lg:grid-cols-2 lg:gap-x-0 lg:gap-y-10"
         >
-          <CornerBrackets className="opacity-70" />
-
-          {/* Envelope fold seams across the top of the card */}
           <EnvelopeFlap />
 
-          {/* Wax-seal badge, sitting at the tip of the flap */}
+          {/* Wax-seal badge at the tip of the flap */}
           <motion.div
-            variants={fadeUp}
+            aria-hidden="true"
             animate={{ rotate: [0, -8, 0, 8, 0] }}
             transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
-            className="glass absolute left-1/2 top-20 z-10 hidden h-16 w-16 -translate-x-1/2 items-center justify-center rounded-full border-2 border-[#8a5a52]/40 text-2xl shadow-[0_4px_14px_rgba(138,90,82,0.25)] sm:top-28 sm:flex"
+            className="absolute left-1/2 top-20 z-10 hidden h-16 w-16 -translate-x-1/2 items-center justify-center rounded-full border-2 border-[#1d1b5e]/15 bg-white text-2xl shadow-[0_6px_18px_rgba(29,27,94,0.18)] sm:top-28 sm:flex"
           >
             👋
           </motion.div>
@@ -392,11 +380,8 @@ export function Contact() {
             <ContactForm />
           </div>
 
-          <div className="relative z-10 flex flex-col items-center justify-center gap-10 text-center lg:pl-10">
-            <motion.h2
-              variants={tokenReveal}
-              className="text-display-1 max-w-2xl text-balance !text-4xl sm:!text-5xl"
-            >
+          <div className="relative z-10 flex flex-col items-center justify-center gap-10 text-center lg:border-l lg:border-[#1d1b5e]/20 lg:pl-10">
+            <motion.h2 variants={fadeUp} className="text-display-1 max-w-2xl text-balance !text-4xl sm:!text-5xl">
               And that&apos;s a{" "}
               <MarkerHighlight className="inline-block px-1">wrap</MarkerHighlight>.
             </motion.h2>
