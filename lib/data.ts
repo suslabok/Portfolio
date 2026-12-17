@@ -185,7 +185,7 @@ export const journey: JourneyEntry[] = [
     period: "Oct 2026 — Dec 2026",
     badge: "Internship",
     points: [
-      "Two-month full stack internship with hands-on training in frontend and backend development.",
+      "Full stack internship with hands-on training in frontend and backend development.",
       "Built StudySync with React, TypeScript, GraphQL, FastAPI, and PostgreSQL.",
     ],
   },
